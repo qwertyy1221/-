@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Рулетка X2 / 0 — Telegram Mini App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0c0b0a;
+      --surface: #161412;
+      --surface-2: #1f1c19;
+      --border: rgba(255, 168, 76, 0.18);
+      --text: #f7f3ee;
+      --muted: #a69c90;
+      --accent: #ff7b1c;
+      --accent-2: #ffb347;
+      --win: #276749;
+      --lose: #8b1e24;
+      --gold: #d4af37;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255, 110, 20, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(212, 175, 55, 0.09), transparent 45%),
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.015) 0px,
+          rgba(255, 255, 255, 0.015) 2px,
+          transparent 2px,
+          transparent 64px
+        ),
+        var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 14px 36px;
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand .sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 17px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.12s ease, background 0.2s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stat-card .label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-card.win .label { color: #52c98d; }
+    .stat-card.lose .label { color: #ff6b72; }
+
+    .stat-card .val {
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .reset-btn {
+      height: 100%;
+      padding: 0 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .reset-btn:hover {
+      color: var(--text);
+    }
+
+    .wheel-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 0 6px;
+    }
+
+    .pointer-wrap {
+      position: relative;
+      z-index: 5;
+      margin-bottom: -14px;
+      transform-origin: 50% 10%;
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.75));
+    }
+
+    .pointer-wrap.tick {
+      animation: pointerKick 0.14s ease-out;
+    }
+
+    @keyframes pointerKick {
+      0% { transform: rotate(0deg); }
+      45% { transform: rotate(-16deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    .wheel-shell {
+      position: relative;
+      width: min(84vw, 370px);
+      height: min(84vw, 370px);
+      border-radius: 50%;
+      box-shadow:
+        0 18px 45px rgba(0, 0, 0, 0.8),
+        0 0 0 2px rgba(255, 145, 50, 0.25);
+    }
+
+    canvas#wheelCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 50%;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .panel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .chance-readout {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 8px;
+    }
+
+    .chance-readout input {
+      width: 44px;
+      border: none;
+      background: transparent;
+      color: var(--accent-2);
+      font-size: 16px;
+      font-weight: 800;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    .chance-readout span {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        var(--accent) 0%,
+        var(--accent) var(--pct, 50%),
+        #2d2823 var(--pct, 50%),
+        #2d2823 100%
+      );
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #fff7ed;
+      border: 3px solid var(--accent);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+    }
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .preset-btn {
+      padding: 7px 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn.active {
+      background: linear-gradient(135deg, var(--accent), #e65c00);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .spin-btn {
+      width: 100%;
+      padding: 15px 20px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent) 55%, #d94e00);
+      color: #140b04;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(255, 123, 28, 0.35);
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    .spin-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .spin-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+      animation: popIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .result-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .result-badge.win {
+      background: rgba(39, 103, 73, 0.35);
+      color: #6ee7b7;
+      border: 1px solid rgba(110, 231, 183, 0.3);
+    }
+
+    .result-badge.lose {
+      background: rgba(139, 30, 36, 0.35);
+      color: #fda4af;
+      border: 1px solid rgba(253, 164, 175, 0.3);
+    }
+
+    .modal h2 {
+      margin: 0 0 6px;
+      font-family: 'Cinzel', serif;
+      font-size: 32px;
+    }
+
+    .modal p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>РУЛЕТКА <span style="color: var(--accent-2);">X2 / 0</span></h1>
+        <div class="sub" id="userGreeting">Готов к игре</div>
+      </div>
+      <button class="icon-btn" id="soundToggle" title="Звук">🔊</button>
+    </header>
+
+    <div class="stats">
+      <div class="stat-card win">
+        <span class="label">ВЫИГРАЛ (X2)</span>
+        <span class="val" id="winCount">0</span>
+      </div>
+      <div class="stat-card lose">
+        <span class="label">ПРОИГРАЛ (0)</span>
+        <span class="val" id="loseCount">0</span>
+      </div>
+      <button class="reset-btn" id="resetStatsBtn">Сброс</button>
+    </div>
+
+    <div class="wheel-stage">
+      <div class="pointer-wrap" id="pointerWrap">
+        <svg width="38" height="44" viewBox="0 0 38 44">
+          <polygon points="3,3 35,3 19,41" fill="#f8fafc" stroke="#18181b" stroke-width="3" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <div class="wheel-shell">
+        <canvas id="wheelCanvas" width="740" height="740"></canvas>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-top">
+        <span class="panel-title">Шанс победы (X2)</span>
+        <div class="chance-readout">
+          <input type="number" id="chanceInput" min="1" max="99" value="50" />
+          <span>%</span>
+        </div>
+      </div>
+      <input type="range" id="chanceSlider" min="1" max="99" value="50" />
+      <div class="presets" id="presets">
+        <button class="preset-btn" data-val="10">10%</button>
+        <button class="preset-btn" data-val="25">25%</button>
+        <button class="preset-btn active" data-val="50">50%</button>
+        <button class="preset-btn" data-val="75">75%</button>
+        <button class="preset-btn" data-val="90">90%</button>
+      </div>
+      <button class="spin-btn" id="spinBtn">Крутить рулетку</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="resultModal">
+    <div class="modal">
+      <div class="result-badge" id="resultBadge">РЕЗУЛЬТАТ</div>
+      <h2 id="resultTitle">X2</h2>
+      <p id="resultDesc">Шанс победы был 50%</p>
+      <div class="modal-actions">
+        <button class="spin-btn" id="spinAgainBtn">Крутить ещё раз</button>
+        <button class="btn-secondary" id="sendBotBtn">Отправить результат боту</button>
+        <button class="btn-secondary" id="shareChatBtn">Поделиться в чате</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) {
+        document.getElementById('userGreeting').textContent = `Игрок: ${tg.initDataUnsafe.user.first_name}`;
+      }
+      if (tg.MainButton) {
+        tg.MainButton.setText('КРУТИТЬ РУЛЕТКУ');
+        tg.MainButton.show();
+        tg.MainButton.onClick(() => spinWheel());
+      }
+    }
+
+    const STORAGE_KEY = 'show_roulette_x2_v1';
+    const SECTORS_COUNT = 12;
+    const BULBS_COUNT = 24;
+
+    let state = {
+      chance: 50,
+      wins: 0,
+      losses: 0,
+      soundEnabled: true
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved) state = { ...state, ...saved };
+    } catch (_) {}
+
+    if (tg && tg.CloudStorage) {
+      tg.CloudStorage.getItem('roulette_x2_chance', (err, val) => {
+        if (!err && val) {
+          const parsed = Number(val);
+          if (parsed >= 1 && parsed <= 99) {
+            setChance(parsed, false);
+          }
+        }
+      });
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+      if (tg && tg.CloudStorage) {
+        tg.CloudStorage.setItem('roulette_x2_chance', String(state.chance));
+      }
+    }
+
+    let audioCtx = null;
+    function playTickSound() {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(140, audioCtx.currentTime + 0.035);
+        gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.035);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.04);
+      } catch (_) {}
+    }
+
+    function playOutcomeSound(isWin) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const notes = isWin ? [523.25, 659.25, 783.99, 1046.5] : [311.13, 277.18, 220.0];
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = isWin ? 'sine' : 'sawtooth';
+          const t = audioCtx.currentTime + idx * 0.09;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.12, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t);
+          osc.stop(t + 0.26);
+        });
+      } catch (_) {}
+    }
+
+    function getSegments() {
+      const pWin = state.chance / 100;
+      const pLose = 1 - pWin;
+      const winSlice = (Math.PI * 2 * pWin) / 6;
+      const loseSlice = (Math.PI * 2 * pLose) / 6;
+
+      let cursor = 0;
+      const list = [];
+      for (let i = 0; i < SECTORS_COUNT; i++) {
+        const isWin = i % 2 === 0;
+        const size = isWin ? winSlice : loseSlice;
+        list.push({
+          index: i,
+          isWin,
+          label: isWin ? 'X2' : '0',
+          start: cursor,
+          end: cursor + size,
+          size
+        });
+        cursor += size;
+      }
+      return list;
+    }
+
+    const canvas = document.getElementById('wheelCanvas');
+    const ctx = canvas.getContext('2d');
+    let rotation = 0;
+    let isSpinning = false;
+    let lastPegIndex = -1;
+    let lastResult = null;
+
+    function drawWheel(now = 0) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const outerR = Math.min(cx, cy) - 6;
+      const rimWidth = 34;
+      const wheelR = outerR - rimWidth;
+
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+      ctx.fillStyle = '#141210';
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#9b7b2f';
+      ctx.stroke();
+
+      const bulbR = outerR - rimWidth / 2;
+      for (let b = 0; b < BULBS_COUNT; b++) {
+        const ang = (b / BULBS_COUNT) * Math.PI * 2;
+        const bx = cx + Math.cos(ang) * bulbR;
+        const by = cy + Math.sin(ang) * bulbR;
+        const pulse = 0.72 + 0.28 * Math.sin(now * 0.006 + b);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(bx, by, 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 224, 155, ${pulse})`;
+        ctx.shadowColor = 'rgba(255, 180, 70, 0.9)';
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const segments = getSegments();
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotation);
+
+      for (const seg of segments) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, wheelR, seg.start, seg.end);
+        ctx.closePath();
+
+        const grad = ctx.createRadialGradient(0, 0, 20, 0, 0, wheelR);
+        if (seg.isWin) {
+          grad.addColorStop(0, '#184732');
+          grad.addColorStop(1, '#266b4c');
+        } else {
+          grad.addColorStop(0, '#541216');
+          grad.addColorStop(1, '#8c1d24');
+        }
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(seg.start) * wheelR, Math.sin(seg.start) * wheelR);
+        ctx.strokeStyle = '#c9a248';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        const midAngle = (seg.start + seg.end) / 2;
+        const textR = wheelR * 0.68;
+        ctx.save();
+        ctx.translate(Math.cos(midAngle) * textR, Math.sin(midAngle) * textR);
+        ctx.rotate(midAngle + Math.PI / 2);
+        ctx.font = seg.isWin ? '800 32px "Cinzel", serif' : '700 32px "Cinzel", serif';
+        ctx.fillStyle = '#f5ead0';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.65)';
+        ctx.shadowBlur = 6;
+        ctx.fillText(seg.label, 0, 0);
+        ctx.restore();
+      }
+
+      for (const seg of segments) {
+        const px = Math.cos(seg.start) * (wheelR - 10);
+        const py = Math.sin(seg.start) * (wheelR - 10);
+        ctx.beginPath();
+        ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#f3e5ab';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#4a3710';
+        ctx.stroke();
+      }
+
+      const hubR = wheelR * 0.22;
+      const hubGrad = ctx.createRadialGradient(-12, -12, 6, 0, 0, hubR);
+      hubGrad.addColorStop(0, '#fff1bd');
+      hubGrad.addColorStop(0.45, '#d4af37');
+      hubGrad.addColorStop(1, '#7a5c14');
+
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+      ctx.fillStyle = hubGrad;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#f7e5a6';
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function getSegmentAtPointer(rot) {
+      const pointerAngle = (-Math.PI / 2 - rot) % (Math.PI * 2);
+      const normalized = pointerAngle < 0 ? pointerAngle + Math.PI * 2 : pointerAngle;
+      const segments = getSegments();
+      return segments.find(s => normalized >= s.start && normalized < s.end) || segments[0];
+    }
+
+    function triggerPointerTick() {
+      playTickSound();
+      if (tg && tg.HapticFeedback) {
+        tg.HapticFeedback.selectionChanged();
+      }
+      const ptr = document.getElementById('pointerWrap');
+      ptr.classList.remove('tick');
+      void ptr.offsetWidth;
+      ptr.classList.add('tick');
+    }
+
+    function spinWheel() {
+      if (isSpinning) return;
+      isSpinning = true;
+      document.getElementById('spinBtn').disabled = true;
+      if (tg && tg.MainButton) tg.MainButton.disable();
+
+      const startRot = rotation;
+      const extraSpins = (6 + Math.floor(Math.random() * 4)) * Math.PI * 2;
+      const randomOffset = Math.random() * Math.PI * 2;
+      const targetRot = startRot + extraSpins + randomOffset;
+      const duration = 4200;
+      const startTime = performance.now();
+
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function frame(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / duration);
+        rotation = startRot + (targetRot - startRot) * easeOutCubic(progress);
+
+        const currentSeg = getSegmentAtPointer(rotation);
+        if (currentSeg.index !== lastPegIndex) {
+          lastPegIndex = currentSeg.index;
+          triggerPointerTick();
+        }
+
+        drawWheel(now);
+
+        if (progress < 1) {
+          requestAnimationFrame(frame);
+        } else {
+          isSpinning = false;
+          document.getElementById('spinBtn').disabled = false;
+          if (tg && tg.MainButton) tg.MainButton.enable();
+          finishSpin(currentSeg);
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    function finishSpin(seg) {
+      lastResult = seg;
+      if (seg.isWin) {
+        state.wins += 1;
+        playOutcomeSound(true);
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+        launchConfetti();
+      } else {
+        state.losses += 1;
+        playOutcomeSound(false);
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+      }
+      updateStatsUI();
+      saveState();
+
+      const badge = document.getElementById('resultBadge');
+      const title = document.getElementById('resultTitle');
+      const desc = document.getElementById('resultDesc');
+
+      badge.textContent = seg.isWin ? 'ПОБЕДА' : 'МИМО';
+      badge.className = `result-badge ${seg.isWin ? 'win' : 'lose'}`;
+      title.textContent = seg.isWin ? 'ВЫИГРАЛ (X2)' : 'ПРОИГРАЛ (0)';
+      desc.textContent = `Выпал сектор «${seg.label}» при шансе победы ${state.chance}%`;
+      document.getElementById('resultModal').classList.add('open');
+    }
+
+    function updateStatsUI() {
+      document.getElementById('winCount').textContent = state.wins;
+      document.getElementById('loseCount').textContent = state.losses;
+    }
+
+    function setChance(val, shouldSave = true) {
+      const clamped = Math.max(1, Math.min(99, Math.round(Number(val) || 50)));
+      state.chance = clamped;
+
+      const slider = document.getElementById('chanceSlider');
+      const input = document.getElementById('chanceInput');
+      slider.value = clamped;
+      slider.style.setProperty('--pct', `${((clamped - 1) / 98) * 100}%`);
+      input.value = clamped;
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.val) === clamped);
+      });
+
+      if (shouldSave) saveState();
+      drawWheel(performance.now());
+    }
+
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const cctx = confettiCanvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function launchConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      const colors = ['#ffb347', '#ff7b1c', '#34d399', '#f8fafc', '#fbbf24'];
+      confettiParticles = Array.from({ length: 85 }, () => ({
+        x: Math.random() * confettiCanvas.width,
+        y: -20 - Math.random() * 140,
+        r: 4 + Math.random() * 5,
+        vy: 2.5 + Math.random() * 4,
+        vx: -2 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vRot: -0.15 + Math.random() * 0.3,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+      function tickConfetti() {
+        cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        confettiParticles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          cctx.save();
+          cctx.translate(p.x, p.y);
+          cctx.rotate(p.rot);
+          cctx.fillStyle = p.color;
+          cctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
+          cctx.restore();
+        });
+        confettiParticles = confettiParticles.filter(p => p.y < confettiCanvas.height + 30);
+        if (confettiParticles.length > 0) {
+          confettiAnimId = requestAnimationFrame(tickConfetti);
+        } else {
+          cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+      tickConfetti();
+    }
+
+    document.getElementById('chanceSlider').addEventListener('input', e => setChance(e.target.value));
+    document.getElementById('chanceInput').addEventListener('change', e => setChance(e.target.value));
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => setChance(btn.dataset.val));
+    });
+
+    document.getElementById('spinBtn').addEventListener('click', spinWheel);
+
+    document.getElementById('spinAgainBtn').addEventListener('click', () => {
+      document.getElementById('resultModal').classList.remove('open');
+      spinWheel();
+    });
+
+    document.getElementById('sendBotBtn').addEventListener('click', () => {
+      if (!lastResult) return;
+      const payload = JSON.stringify({
+        outcome: lastResult.isWin ? 'WIN_X2' : 'LOSE_0',
+        label: lastResult.label,
+        chance: state.chance,
+        stats: { wins: state.wins, losses: state.losses }
+      });
+      if (tg && tg.sendData) {
+        tg.sendData(payload);
+      } else {
+        alert('Отправлено боту: ' + payload);
+      }
+    });
+
+    document.getElementById('shareChatBtn').addEventListener('click', () => {
+      if (!lastResult) return;
+      const text = lastResult.isWin
+        ? `Крутанул рулетку (шанс ${state.chance}%) и выбил X2!`
+        : `Крутанул рулетку (шанс ${state.chance}%) и попал на 0.`;
+      if (tg && tg.switchInlineQuery) {
+        tg.switchInlineQuery(text, ['users', 'groups', 'supergroups']);
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(text);
+        alert('Скопировано: ' + text);
+      }
+    });
+
+    document.getElementById('resetStatsBtn').addEventListener('click', () => {
+      state.wins = 0;
+      state.losses = 0;
+      updateStatsUI();
+      saveState();
+    });
+
+    const soundBtn = document.getElementById('soundToggle');
+    soundBtn.textContent = state.soundEnabled ? '🔊' : '🔇';
+    soundBtn.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      soundBtn.textContent = state.soundEnabled ? '🔊' : '🔇';
+      saveState();
+    });
+
+    function idleLoop(now) {
+      if (!isSpinning) drawWheel(now);
+      requestAnimationFrame(idleLoop);
+    }
+
+    setChance(state.chance, false);
+    updateStatsUI();
+    requestAnimationFrame(idleLoop);
+  </script>
+</body>
+</html>
