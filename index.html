@@ -434,7 +434,7 @@
   <div class="app">
     <header>
       <div class="brand">
-        <h1>РУЛЕТКА <span style="color: var(--accent-2);">X2 / 0</span></h1>
+        <h1>РУЛЕТКА <span id="headerMult" style="color: var(--accent-2);">X2</span> / 0</h1>
         <div class="sub" id="userGreeting">Готов к игре</div>
       </div>
       <button class="icon-btn" id="soundToggle" title="Звук">🔊</button>
@@ -442,7 +442,7 @@
 
     <div class="stats">
       <div class="stat-card win">
-        <span class="label">ВЫИГРАЛ (X2)</span>
+        <span class="label" id="statWinLabel">ВЫИГРАЛ (X2)</span>
         <span class="val" id="winCount">0</span>
       </div>
       <div class="stat-card lose">
@@ -465,7 +465,7 @@
 
     <div class="panel">
       <div class="panel-top">
-        <span class="panel-title">Шанс победы (X2)</span>
+        <span class="panel-title" id="chanceTitle">Шанс победы (X2)</span>
         <div class="chance-readout">
           <input type="number" id="chanceInput" min="1" max="99" value="50" />
           <span>%</span>
@@ -547,6 +547,22 @@
       }
     }
 
+    // Множитель X... зависит от выбранного шанса победы (чем ниже шанс, тем выше X)
+    function getMultiplierLabel(chancePct) {
+      const p = Math.max(1, Math.min(99, Number(chancePct) || 50));
+      const rawMult = 100 / p;
+      const rounded = Math.round(rawMult * 10) / 10;
+      const formatted = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace('.', ',');
+      return `X${formatted}`;
+    }
+
+    function updateMultiplierLabels() {
+      const multLabel = getMultiplierLabel(state.chance);
+      document.getElementById('headerMult').textContent = multLabel;
+      document.getElementById('statWinLabel').textContent = `ВЫИГРАЛ (${multLabel})`;
+      document.getElementById('chanceTitle').textContent = `Шанс победы (${multLabel})`;
+    }
+
     let audioCtx = null;
     function playTickSound() {
       if (!state.soundEnabled) return;
@@ -592,6 +608,7 @@
       const pLose = 1 - pWin;
       const winSlice = (Math.PI * 2 * pWin) / 6;
       const loseSlice = (Math.PI * 2 * pLose) / 6;
+      const winLabel = getMultiplierLabel(state.chance);
 
       let cursor = 0;
       const list = [];
@@ -601,7 +618,7 @@
         list.push({
           index: i,
           isWin,
-          label: isWin ? 'X2' : '0',
+          label: isWin ? winLabel : '0',
           start: cursor,
           end: cursor + size,
           size
@@ -685,10 +702,13 @@
 
         const midAngle = (seg.start + seg.end) / 2;
         const textR = wheelR * 0.68;
+        const degSpan = (seg.size * 180) / Math.PI;
+        const fontSize = degSpan < 14 ? 18 : degSpan < 22 ? 24 : 30;
+
         ctx.save();
         ctx.translate(Math.cos(midAngle) * textR, Math.sin(midAngle) * textR);
         ctx.rotate(midAngle + Math.PI / 2);
-        ctx.font = seg.isWin ? '800 32px "Cinzel", serif' : '700 32px "Cinzel", serif';
+        ctx.font = seg.isWin ? `800 ${fontSize}px "Cinzel", serif` : `700 ${fontSize}px "Cinzel", serif`;
         ctx.fillStyle = '#f5ead0';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -790,6 +810,7 @@
 
     function finishSpin(seg) {
       lastResult = seg;
+      const multLabel = getMultiplierLabel(state.chance);
       if (seg.isWin) {
         state.wins += 1;
         playOutcomeSound(true);
@@ -809,7 +830,7 @@
 
       badge.textContent = seg.isWin ? 'ПОБЕДА' : 'МИМО';
       badge.className = `result-badge ${seg.isWin ? 'win' : 'lose'}`;
-      title.textContent = seg.isWin ? 'ВЫИГРАЛ (X2)' : 'ПРОИГРАЛ (0)';
+      title.textContent = seg.isWin ? `ВЫИГРАЛ (${multLabel})` : 'ПРОИГРАЛ (0)';
       desc.textContent = `Выпал сектор «${seg.label}» при шансе победы ${state.chance}%`;
       document.getElementById('resultModal').classList.add('open');
     }
@@ -833,6 +854,7 @@
         btn.classList.toggle('active', Number(btn.dataset.val) === clamped);
       });
 
+      updateMultiplierLabels();
       if (shouldSave) saveState();
       drawWheel(performance.now());
     }
@@ -897,9 +919,11 @@
 
     document.getElementById('sendBotBtn').addEventListener('click', () => {
       if (!lastResult) return;
+      const multLabel = getMultiplierLabel(state.chance);
       const payload = JSON.stringify({
-        outcome: lastResult.isWin ? 'WIN_X2' : 'LOSE_0',
+        outcome: lastResult.isWin ? `WIN_${multLabel}` : 'LOSE_0',
         label: lastResult.label,
+        multiplier: multLabel,
         chance: state.chance,
         stats: { wins: state.wins, losses: state.losses }
       });
@@ -912,8 +936,9 @@
 
     document.getElementById('shareChatBtn').addEventListener('click', () => {
       if (!lastResult) return;
+      const multLabel = getMultiplierLabel(state.chance);
       const text = lastResult.isWin
-        ? `Крутанул рулетку (шанс ${state.chance}%) и выбил X2!`
+        ? `Крутанул рулетку (шанс ${state.chance}%) и выбил ${multLabel}!`
         : `Крутанул рулетку (шанс ${state.chance}%) и попал на 0.`;
       if (tg && tg.switchInlineQuery) {
         tg.switchInlineQuery(text, ['users', 'groups', 'supergroups']);
