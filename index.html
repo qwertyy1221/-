@@ -176,7 +176,7 @@
     }
 
     .pointer-wrap.tick {
-      animation: pointerKick 0.14s ease-out;
+      animation: pointerKick 0.16s ease-out;
     }
 
     @keyframes pointerKick {
@@ -547,7 +547,6 @@
       }
     }
 
-    // Множитель X... зависит от выбранного шанса победы (чем ниже шанс, тем выше X)
     function getMultiplierLabel(chancePct) {
       const p = Math.max(1, Math.min(99, Number(chancePct) || 50));
       const rawMult = 100 / p;
@@ -765,6 +764,7 @@
       ptr.classList.add('tick');
     }
 
+    // Длительность ~5 секунд с плавным затяжным замедлением (easeOutQuint)
     function spinWheel() {
       if (isSpinning) return;
       isSpinning = true;
@@ -772,20 +772,20 @@
       if (tg && tg.MainButton) tg.MainButton.disable();
 
       const startRot = rotation;
-      const extraSpins = (6 + Math.floor(Math.random() * 4)) * Math.PI * 2;
+      const extraSpins = (8 + Math.floor(Math.random() * 4)) * Math.PI * 2;
       const randomOffset = Math.random() * Math.PI * 2;
       const targetRot = startRot + extraSpins + randomOffset;
-      const duration = 4200;
+      const duration = 5000;
       const startTime = performance.now();
 
-      function easeOutCubic(t) {
-        return 1 - Math.pow(1 - t, 3);
+      function easeOutQuint(t) {
+        return 1 - Math.pow(1 - t, 5);
       }
 
       function frame(now) {
         const elapsed = now - startTime;
         const progress = Math.min(1, elapsed / duration);
-        rotation = startRot + (targetRot - startRot) * easeOutCubic(progress);
+        rotation = startRot + (targetRot - startRot) * easeOutQuint(progress);
 
         const currentSeg = getSegmentAtPointer(rotation);
         if (currentSeg.index !== lastPegIndex) {
